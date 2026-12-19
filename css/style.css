@@ -18,6 +18,7 @@ body {
 }
 
 .app-header {
+  position: relative;
   padding: 12px 16px;
   background: #2e7d32;
   color: #fff;
@@ -29,6 +30,28 @@ body {
   font-weight: 600;
 }
 
+.add-feeder-btn {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: #fff;
+  color: #2e7d32;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.add-feeder-btn.active {
+  background: #ffeb3b;
+  color: #333;
+}
+
 #app {
   flex: 1;
   position: relative;
@@ -38,6 +61,10 @@ body {
 #map {
   width: 100%;
   height: 100%;
+}
+
+#map.picking {
+  cursor: crosshair;
 }
 
 .app-nav {
@@ -63,7 +90,6 @@ body {
 
 .hidden { display: none !important; }
 
-/* Модальные окна — поверх Leaflet */
 .modal {
   position: fixed;
   inset: 0;
@@ -175,7 +201,6 @@ body {
   margin-top: 12px;
 }
 
-/* Карточка кормушки */
 .feeder-photo {
   margin: 12px 0;
   border-radius: 8px;
@@ -277,4 +302,10 @@ body {
 
 .comment-form textarea {
   resize: vertical;
+}
+
+.create-feeder-hint {
+  font-size: 13px;
+  color: #666;
+  margin-bottom: 8px;
 }

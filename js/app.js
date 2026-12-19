@@ -208,7 +208,7 @@ document.getElementById("auth-confirm-btn").addEventListener("click", async () =
   }
 });
 
-// ---------- Профиль (модальное окно) ----------
+// ---------- Профиль ----------
 const profileModal = document.getElementById("profile-modal");
 const profileContent = document.getElementById("profile-content");
 
@@ -342,12 +342,8 @@ function showFeederMsg(msg) {
   feederFeedMsg.classList.remove("hidden");
 }
 
-// Единая обработка 401: понятное сообщение + предложение войти
 function handleUnauthorized(actionText) {
   showFeederMsg(`Войдите, чтобы ${actionText}.`);
-  // По желанию можно сразу открыть окно входа:
-  closeFeederModal();
-  openAuthModal("login");
 }
 
 feederFeedBtn.addEventListener("click", async () => {
@@ -406,6 +402,115 @@ feederCommentBtn.addEventListener("click", async () => {
     await loadFeeder(currentFeederId);
   } catch {
     showFeederMsg("Ошибка сети");
+  }
+});
+
+// ---------- Создание кормушки ----------
+const addFeederBtn = document.getElementById("add-feeder-btn");
+const createFeederModal = document.getElementById("create-feeder-modal");
+const createFeederDescription = document.getElementById("create-feeder-description");
+const createFeederSubmit = document.getElementById("create-feeder-submit");
+const createFeederCancel = document.getElementById("create-feeder-cancel");
+const createFeederError = document.getElementById("create-feeder-error");
+const createFeederClose = document.getElementById("create-feeder-close");
+
+let pickingMode = false;
+let pickedLatLng = null;
+let tempMarker = null;
+
+function setPickingMode(on) {
+  pickingMode = on;
+  addFeederBtn.classList.toggle("active", on);
+  document.getElementById("map").classList.toggle("picking", on);
+}
+
+function clearTempMarker() {
+  if (tempMarker) {
+    map.removeLayer(tempMarker);
+    tempMarker = null;
+  }
+  pickedLatLng = null;
+}
+
+function openCreateFeederModal() {
+  createFeederError.classList.add("hidden");
+  createFeederDescription.value = "";
+  createFeederModal.classList.remove("hidden");
+}
+
+function closeCreateFeederModal() {
+  createFeederModal.classList.add("hidden");
+}
+
+function showCreateFeederError(msg) {
+  createFeederError.textContent = msg;
+  createFeederError.classList.remove("hidden");
+}
+
+addFeederBtn.addEventListener("click", () => {
+  if (!getToken()) {
+    openAuthModal("login");
+    return;
+  }
+  setPickingMode(!pickingMode);
+});
+
+map.on("click", (e) => {
+  if (!pickingMode) return;
+  pickedLatLng = e.latlng;
+  if (tempMarker) map.removeLayer(tempMarker);
+  tempMarker = L.marker(e.latlng).addTo(map);
+  setPickingMode(false);
+  openCreateFeederModal();
+});
+
+createFeederClose.addEventListener("click", () => {
+  closeCreateFeederModal();
+  clearTempMarker();
+});
+
+createFeederCancel.addEventListener("click", () => {
+  closeCreateFeederModal();
+  clearTempMarker();
+});
+
+createFeederSubmit.addEventListener("click", async () => {
+  if (!pickedLatLng) {
+    showCreateFeederError("Сначала укажите точку на карте.");
+    return;
+  }
+  const description = createFeederDescription.value.trim();
+  if (description.length > 500) {
+    showCreateFeederError("Описание слишком длинное (макс. 500 символов).");
+    return;
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/api/feeders`, {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        lat: pickedLatLng.lat,
+        lng: pickedLatLng.lng,
+        description
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+
+    if (res.status === 401) {
+      showCreateFeederError("Войдите, чтобы добавить кормушку.");
+      return;
+    }
+    if (!res.ok) {
+      showCreateFeederError(data.error || "Ошибка создания");
+      return;
+    }
+
+    closeCreateFeederModal();
+    clearTempMarker();
+    await loadFeeders();
+  } catch {
+    showCreateFeederError("Ошибка сети");
   }
 });
 

@@ -21,6 +21,7 @@
 <body>
   <header class="app-header">
     <h1>Карта кормушек</h1>
+    <button id="add-feeder-btn" class="add-feeder-btn" title="Добавить кормушку">+</button>
   </header>
 
   <main id="app">
@@ -104,6 +105,25 @@
         <p>Вы не вошли.</p>
         <button id="profile-login-btn" class="btn-primary">Войти</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно создания кормушки -->
+  <div id="create-feeder-modal" class="modal hidden">
+    <div class="modal-content">
+      <button class="modal-close" id="create-feeder-close">×</button>
+      <h2>Новая кормушка</h2>
+      <p class="create-feeder-hint">Укажите точку на карте, затем опишите кормушку.</p>
+
+      <label for="create-feeder-description">Описание</label>
+      <textarea id="create-feeder-description" rows="3" placeholder="Например: Бар Баклан"></textarea>
+
+      <div class="auth-actions">
+        <button id="create-feeder-submit" class="btn-primary">Создать</button>
+        <button id="create-feeder-cancel" class="btn-secondary">Отмена</button>
+      </div>
+
+      <p id="create-feeder-error" class="auth-error hidden"></p>
     </div>
   </div>
 

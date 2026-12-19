@@ -7,12 +7,10 @@
   <title>Карта кормушек</title>
   <link rel="manifest" href="/manifest.webmanifest">
 
-  <!-- Leaflet CSS -->
   <link rel="stylesheet"
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
         crossorigin="">
-  <!-- MarkerCluster CSS -->
   <link rel="stylesheet"
         href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
   <link rel="stylesheet"
@@ -29,18 +27,58 @@
     <div id="map"></div>
   </main>
 
+  <!-- Модальное окно входа -->
+  <div id="auth-modal" class="modal hidden">
+    <div class="modal-content">
+      <button class="modal-close" id="auth-close">×</button>
+      <h2 id="auth-title">Вход</h2>
+
+      <div id="auth-step-email">
+        <label for="auth-email">Email</label>
+        <input type="email" id="auth-email" placeholder="you@example.com" autocomplete="email">
+        <div class="auth-actions">
+          <button id="auth-login-btn" class="btn-primary">Войти</button>
+          <button id="auth-register-btn" class="btn-secondary">Зарегистрироваться</button>
+        </div>
+      </div>
+
+      <div id="auth-step-code" class="hidden">
+        <p id="auth-instruction"></p>
+        <div id="auth-qr" class="qr-container hidden"></div>
+        <label for="auth-code">6-значный код</label>
+        <input type="text" id="auth-code" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="000000">
+        <div class="auth-actions">
+          <button id="auth-confirm-btn" class="btn-primary">Подтвердить</button>
+          <button id="auth-back-btn" class="btn-secondary">Назад</button>
+        </div>
+      </div>
+
+      <p id="auth-error" class="auth-error hidden"></p>
+    </div>
+  </div>
+
+  <!-- Экран кабинета -->
+  <div id="profile-screen" class="screen hidden">
+    <div class="screen-content">
+      <h2>Личный кабинет</h2>
+      <div id="profile-content">
+        <p>Вы не вошли.</p>
+        <button id="profile-login-btn" class="btn-primary">Войти</button>
+      </div>
+    </div>
+  </div>
+
   <nav class="app-nav">
     <button data-section="home" class="nav-btn active">Главная</button>
     <button data-section="profile" class="nav-btn">Кабинет</button>
     <button data-section="settings" class="nav-btn">Настройки</button>
   </nav>
 
-  <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
           crossorigin=""></script>
-  <!-- MarkerCluster JS -->
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="https://unpkg.com/qrcode@1.5.3/build/qrcode.min.js"></script>
 
   <script src="/js/app.js" type="module"></script>
 </body>

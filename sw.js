@@ -5,7 +5,8 @@ const SHELL_ASSETS = [
   "/index.html",
   "/manifest.webmanifest",
   "/css/style.css",
-  "/js/app.js"
+  "/js/app.js",
+  "https://unpkg.com/qrcode@1.5.3/build/qrcode.min.js"
 ];
 
 self.addEventListener("install", event => {
@@ -33,10 +34,8 @@ self.addEventListener("fetch", event => {
 
   const url = new URL(request.url);
 
-  // API не кэшируем
   if (url.pathname.startsWith("/api/")) return;
 
-  // Тайлы OSM: cache-first, кэшируем по факту просмотра
   if (url.hostname.includes("tile.openstreetmap.org")) {
     event.respondWith(
       caches.open(TILE_CACHE).then(cache =>
@@ -52,7 +51,6 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  // Статика: cache-first
   event.respondWith(
     caches.match(request).then(cached => {
       if (cached) return cached;

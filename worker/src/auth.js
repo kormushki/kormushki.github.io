@@ -92,3 +92,17 @@ export async function handleMe(request, env) {
   }
   return json({ id: user.id, email: user.email });
 }
+
+// ---------- POST /api/auth/logout — очистить сессию ----------
+export async function handleLogout(request, env) {
+  const sessionManager = createSessionManager(env);
+  const clearCookie = sessionManager.clearSession();
+
+  return new Response(JSON.stringify({ ok: true }), {
+    status: 200,
+    headers: {
+      "content-type": "application/json",
+      "set-cookie": clearCookie
+    }
+  });
+}

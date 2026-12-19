@@ -1,12 +1,13 @@
 import { encryptSecret, decryptSecret } from "./crypto.js";
 import { generateBase32Secret, buildOtpauthUrl, verifyTotpCode } from "./totp.js";
 import { createSessionManager } from "./session.js";
-import { handleLogin, handleMe } from "./auth.js";
+import { handleLogin, handleMe, handleLogout } from "./auth.js";
 import {
   handleCreateFeeder,
   handleListFeeders,
   handleGetFeeder,
-  handleFeedFeeder
+  handleFeedFeeder,
+  handleAddComment
 } from "./feeders.js";
 
 const json = (data, status = 200) =>
@@ -131,6 +132,11 @@ export default {
       return handleLogin(request, env);
     }
 
+    // Выход
+    if (request.method === "POST" && url.pathname === "/api/auth/logout") {
+      return handleLogout(request, env);
+    }
+
     // Текущий пользователь (защищённый)
     if (request.method === "GET" && url.pathname === "/api/auth/me") {
       return handleMe(request, env);
@@ -146,19 +152,20 @@ export default {
       return handleListFeeders(request, env);
     }
 
-    // /api/feeders/:id и /api/feeders/:id/feed
-    const feederMatch = url.pathname.match(/^\/api\/feeders\/(\d+)(\/feed)?$/);
+    const feederMatch = url.pathname.match(/^\/api\/feeders\/(\d+)(\/(feed|comments))?$/);
     if (feederMatch) {
       const feederId = Number(feederMatch[1]);
-      const isFeed = Boolean(feederMatch[2]);
+      const sub = feederMatch[2];
 
-      if (isFeed && request.method === "POST") {
+      if (sub === "/feed" && request.method === "POST") {
         return handleFeedFeeder(request, env, feederId);
       }
-      if (!isFeed && request.method === "GET") {
+      if (sub === "/comments" && request.method === "POST") {
+        return handleAddComment(request, env, feederId);
+      }
+      if (!sub && request.method === "GET") {
         return handleGetFeeder(request, env, feederId);
       }
-
       return json({ error: "method_not_allowed" }, 405);
     }
 

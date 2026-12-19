@@ -192,3 +192,49 @@ export async function handleFeedFeeder(request, env, feederId) {
 
   return json({ ok: true }, 201);
 }
+
+// ---------- POST /api/feeders/:id/comments — добавить комментарий ----------
+export async function handleAddComment(request, env, feederId) {
+  const user = await requireAuth(request, env);
+  if (!user) return json({ error: "unauthorized" }, 401);
+
+  const feeder = await env.DB
+    .prepare("SELECT id, status FROM feeders WHERE id = ?")
+    .bind(feederId)
+    .first();
+
+  if (!feeder) return json({ error: "not_found" }, 404);
+  if (feeder.status !== "active") {
+    return json({ error: "feeder_closed" }, 409);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "invalid_json" }, 400);
+  }
+
+  const text = (body.text || "").trim();
+  if (!text) return json({ error: "empty_text" }, 400);
+  if (text.length > 1000) return json({ error: "text_too_long" }, 400);
+
+  const result = await env.DB
+    .prepare(
+      "INSERT INTO comments (feeder_id, user_id, text) VALUES (?, ?, ?)"
+    )
+    .bind(feederId, user.id, text)
+    .run();
+
+  return json(
+    {
+      id: result.meta.last_row_id,
+      feeder_id: feederId,
+      user_id: user.id,
+      email: user.email,
+      text,
+      created_at: new Date().toISOString()
+    },
+    201
+  );
+}

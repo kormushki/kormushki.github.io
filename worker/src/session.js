@@ -7,6 +7,12 @@ export function createSessionManager(env) {
   return new SessionManager({
     cookieName: "__Secure-session",
     password: env.SESSION_SECRET,
-    ttl: ONE_YEAR
+    ttl: ONE_YEAR,
+    cookieOptions: {
+      sameSite: "None",
+      secure: true,
+      httpOnly: true,
+      path: "/"
+    }
   });
 }

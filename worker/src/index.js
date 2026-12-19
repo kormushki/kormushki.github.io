@@ -10,23 +10,33 @@ import {
   handleAddComment
 } from "./feeders.js";
 
+const ALLOWED_ORIGIN = "https://kormushki.github.io";
+const corsHeaders = {
+  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+  "Access-Control-Allow-Credentials": "true",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type"
+};
+
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json" }
+    headers: { "content-type": "application/json", ...corsHeaders }
   });
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // Health check
+    if (request.method === "OPTIONS" && url.pathname.startsWith("/api/")) {
+      return new Response(null, { status: 204, headers: corsHeaders });
+    }
+
     if (request.method === "GET" && url.pathname === "/") {
       const r = await env.DB.prepare("SELECT COUNT(*) AS count FROM users").first();
       return json({ status: "ok", userCount: r.count });
     }
 
-    // Регистрация: генерация TOTP-секрета, возврат otpauth:// URL
     if (request.method === "POST" && url.pathname === "/api/auth/register") {
       let body;
       try {
@@ -67,7 +77,6 @@ export default {
       );
     }
 
-    // Подтверждение регистрации: проверка кода, активация, сессия
     if (request.method === "POST" && url.pathname === "/api/auth/confirm") {
       let body;
       try {
@@ -88,12 +97,8 @@ export default {
         .bind(email)
         .first();
 
-      if (!user) {
-        return json({ error: "user_not_found" }, 404);
-      }
-      if (user.status !== "pending") {
-        return json({ error: "already_confirmed" }, 409);
-      }
+      if (!user) return json({ error: "user_not_found" }, 404);
+      if (user.status !== "pending") return json({ error: "already_confirmed" }, 409);
 
       const secret = await decryptSecret(
         user.totp_secret_encrypted,
@@ -101,9 +106,7 @@ export default {
       );
 
       const valid = await verifyTotpCode(secret, code);
-      if (!valid) {
-        return json({ error: "invalid_code" }, 401);
-      }
+      if (!valid) return json({ error: "invalid_code" }, 401);
 
       await env.DB
         .prepare(
@@ -122,32 +125,28 @@ export default {
         status: 200,
         headers: {
           "content-type": "application/json",
-          "set-cookie": setCookieHeader
+          "set-cookie": setCookieHeader,
+          ...corsHeaders
         }
       });
     }
 
-    // Вход
     if (request.method === "POST" && url.pathname === "/api/auth/login") {
       return handleLogin(request, env);
     }
 
-    // Выход
     if (request.method === "POST" && url.pathname === "/api/auth/logout") {
       return handleLogout(request, env);
     }
 
-    // Текущий пользователь (защищённый)
     if (request.method === "GET" && url.pathname === "/api/auth/me") {
       return handleMe(request, env);
     }
 
-    // Создать кормушку
     if (request.method === "POST" && url.pathname === "/api/feeders") {
       return handleCreateFeeder(request, env);
     }
 
-    // Список кормушек в bbox
     if (request.method === "GET" && url.pathname === "/api/feeders") {
       return handleListFeeders(request, env);
     }

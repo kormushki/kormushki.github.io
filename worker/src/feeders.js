@@ -1,12 +1,19 @@
 import { requireAuth } from "./auth.js";
 
+const ALLOWED_ORIGIN = "https://kormushki.github.io";
+const corsHeaders = {
+  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+  "Access-Control-Allow-Credentials": "true",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type"
+};
+
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json" }
+    headers: { "content-type": "application/json", ...corsHeaders }
   });
 
-// ---------- POST /api/feeders — создать кормушку ----------
 export async function handleCreateFeeder(request, env) {
   const user = await requireAuth(request, env);
   if (!user) return json({ error: "unauthorized" }, 401);
@@ -22,7 +29,6 @@ export async function handleCreateFeeder(request, env) {
   const lng = Number(body.lng);
   const description = (body.description || "").trim();
 
-  // Валидация координат
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
     return json({ error: "invalid_coordinates" }, 400);
   }
@@ -34,17 +40,13 @@ export async function handleCreateFeeder(request, env) {
   }
 
   const result = await env.DB
-    .prepare(
-      "INSERT INTO feeders (created_by, lat, lng, description) VALUES (?, ?, ?, ?)"
-    )
+    .prepare("INSERT INTO feeders (created_by, lat, lng, description) VALUES (?, ?, ?, ?)")
     .bind(user.id, lat, lng, description)
     .run();
 
-  const feederId = result.meta.last_row_id;
-
   return json(
     {
-      id: feederId,
+      id: result.meta.last_row_id,
       lat,
       lng,
       description,
@@ -54,8 +56,6 @@ export async function handleCreateFeeder(request, env) {
   );
 }
 
-// ---------- GET /api/feeders — выборка по bbox ----------
-// Параметры: sw_lat, sw_lng, ne_lat, ne_lng (юго-западный и северо-восточный углы)
 export async function handleListFeeders(request, env) {
   const url = new URL(request.url);
   const swLat = Number(url.searchParams.get("sw_lat"));
@@ -70,7 +70,6 @@ export async function handleListFeeders(request, env) {
     return json({ error: "invalid_bbox" }, 400);
   }
 
-  // Ограничиваем размер области, чтобы не выгрузить всю базу
   if (Math.abs(neLat - swLat) > 5 || Math.abs(neLng - swLng) > 5) {
     return json({ error: "bbox_too_large" }, 400);
   }
@@ -90,7 +89,6 @@ export async function handleListFeeders(request, env) {
   return json({ feeders: rows.results });
 }
 
-// ---------- GET /api/feeders/:id — карточка кормушки ----------
 export async function handleGetFeeder(request, env, feederId) {
   const feeder = await env.DB
     .prepare(
@@ -103,18 +101,15 @@ export async function handleGetFeeder(request, env, feederId) {
 
   if (!feeder) return json({ error: "not_found" }, 404);
 
-  // Агрегаты по заправкам
   const stats = await env.DB
     .prepare(
-      `SELECT
-         COUNT(*) AS total_feedings,
-         COUNT(DISTINCT user_id) AS unique_feeders
+      `SELECT COUNT(*) AS total_feedings,
+              COUNT(DISTINCT user_id) AS unique_feeders
        FROM feedings WHERE feeder_id = ?`
     )
     .bind(feederId)
     .first();
 
-  // Последние комментарии
   const comments = await env.DB
     .prepare(
       `SELECT c.id, c.user_id, c.text, c.created_at, u.email
@@ -135,7 +130,6 @@ export async function handleGetFeeder(request, env, feederId) {
   });
 }
 
-// ---------- POST /api/feeders/:id/feed — заправка ----------
 export async function handleFeedFeeder(request, env, feederId) {
   const user = await requireAuth(request, env);
   if (!user) return json({ error: "unauthorized" }, 401);
@@ -146,11 +140,8 @@ export async function handleFeedFeeder(request, env, feederId) {
     .first();
 
   if (!feeder) return json({ error: "not_found" }, 404);
-  if (feeder.status !== "active") {
-    return json({ error: "feeder_closed" }, 409);
-  }
+  if (feeder.status !== "active") return json({ error: "feeder_closed" }, 409);
 
-  // Проверка 6-часового кулдауна
   const last = await env.DB
     .prepare(
       `SELECT created_at FROM feedings
@@ -172,14 +163,14 @@ export async function handleFeedFeeder(request, env, feederId) {
           status: 429,
           headers: {
             "content-type": "application/json",
-            "retry-after": String(retryAfter)
+            "retry-after": String(retryAfter),
+            ...corsHeaders
           }
         }
       );
     }
   }
 
-  // Вставляем заправку и обновляем last_fed_at
   await env.DB
     .prepare("INSERT INTO feedings (feeder_id, user_id) VALUES (?, ?)")
     .bind(feederId, user.id)
@@ -193,7 +184,6 @@ export async function handleFeedFeeder(request, env, feederId) {
   return json({ ok: true }, 201);
 }
 
-// ---------- POST /api/feeders/:id/comments — добавить комментарий ----------
 export async function handleAddComment(request, env, feederId) {
   const user = await requireAuth(request, env);
   if (!user) return json({ error: "unauthorized" }, 401);
@@ -204,9 +194,7 @@ export async function handleAddComment(request, env, feederId) {
     .first();
 
   if (!feeder) return json({ error: "not_found" }, 404);
-  if (feeder.status !== "active") {
-    return json({ error: "feeder_closed" }, 409);
-  }
+  if (feeder.status !== "active") return json({ error: "feeder_closed" }, 409);
 
   let body;
   try {
@@ -220,9 +208,7 @@ export async function handleAddComment(request, env, feederId) {
   if (text.length > 1000) return json({ error: "text_too_long" }, 400);
 
   const result = await env.DB
-    .prepare(
-      "INSERT INTO comments (feeder_id, user_id, text) VALUES (?, ?, ?)"
-    )
+    .prepare("INSERT INTO comments (feeder_id, user_id, text) VALUES (?, ?, ?)")
     .bind(feederId, user.id, text)
     .run();
 

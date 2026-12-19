@@ -1,18 +1,21 @@
-import { SessionManager } from "edge-session-crypto";
+import { sealData, unsealData } from "edge-session-crypto";
 
-// TTL — 1 год. Пользователь остаётся в системе, пока не выйдет или не очистит cookie.
-const ONE_YEAR = 60 * 60 * 24 * 365;
+const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 
-export function createSessionManager(env) {
-  return new SessionManager({
-    cookieName: "__Secure-session",
+export async function createToken(env, payload) {
+  return await sealData(payload, {
     password: env.SESSION_SECRET,
-    ttl: ONE_YEAR,
-    cookieOptions: {
-      sameSite: "None",
-      secure: true,
-      httpOnly: true,
-      path: "/"
-    }
+    ttl: ONE_YEAR_SECONDS
   });
+}
+
+export async function verifyToken(env, token) {
+  try {
+    return await unsealData(token, {
+      password: env.SESSION_SECRET,
+      ttl: ONE_YEAR_SECONDS
+    });
+  } catch {
+    return null;
+  }
 }

@@ -1,6 +1,6 @@
 import { encryptSecret, decryptSecret } from "./crypto.js";
 import { generateBase32Secret, buildOtpauthUrl, verifyTotpCode } from "./totp.js";
-import { createSessionManager } from "./session.js";
+import { createToken } from "./session.js";
 import { handleLogin, handleMe, handleLogout } from "./auth.js";
 import {
   handleCreateFeeder,
@@ -15,7 +15,7 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
   "Access-Control-Allow-Credentials": "true",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type"
+  "Access-Control-Allow-Headers": "Content-Type, Authorization"
 };
 
 const json = (data, status = 200) =>
@@ -54,9 +54,7 @@ export default {
         .prepare("SELECT id FROM users WHERE email = ?")
         .bind(email)
         .first();
-      if (existing) {
-        return json({ error: "email_exists" }, 409);
-      }
+      if (existing) return json({ error: "email_exists" }, 409);
 
       const secret = generateBase32Secret();
       const encrypted = await encryptSecret(secret, env.TOTP_ENCRYPTION_KEY);
@@ -115,20 +113,9 @@ export default {
         .bind(user.id)
         .run();
 
-      const sessionManager = createSessionManager(env);
-      const setCookieHeader = await sessionManager.setSession({
-        userId: user.id,
-        email: user.email
-      });
+      const token = await createToken(env, { userId: user.id, email: user.email });
 
-      return new Response(JSON.stringify({ ok: true, email: user.email }), {
-        status: 200,
-        headers: {
-          "content-type": "application/json",
-          "set-cookie": setCookieHeader,
-          ...corsHeaders
-        }
-      });
+      return json({ ok: true, email: user.email, token });
     }
 
     if (request.method === "POST" && url.pathname === "/api/auth/login") {

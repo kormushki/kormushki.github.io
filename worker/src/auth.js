@@ -1,13 +1,13 @@
 import { decryptSecret } from "./crypto.js";
 import { verifyTotpCode } from "./totp.js";
-import { createSessionManager } from "./session.js";
+import { createToken, verifyToken } from "./session.js";
 
 const ALLOWED_ORIGIN = "https://kormushki.github.io";
 const corsHeaders = {
   "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
   "Access-Control-Allow-Credentials": "true",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type"
+  "Access-Control-Allow-Headers": "Content-Type, Authorization"
 };
 
 const json = (data, status = 200) =>
@@ -16,14 +16,23 @@ const json = (data, status = 200) =>
     headers: { "content-type": "application/json", ...corsHeaders }
   });
 
+// Извлекает токен из заголовка Authorization: Bearer <token>
+export function getBearerToken(request) {
+  const header = request.headers.get("Authorization") || "";
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  return match ? match[1].trim() : null;
+}
+
 export async function requireAuth(request, env) {
-  const sessionManager = createSessionManager(env);
-  const session = await sessionManager.getSession(request);
-  if (!session || !session.userId) return null;
+  const token = getBearerToken(request);
+  if (!token) return null;
+
+  const payload = await verifyToken(env, token);
+  if (!payload || !payload.userId) return null;
 
   const user = await env.DB
     .prepare("SELECT id, email, status FROM users WHERE id = ?")
-    .bind(session.userId)
+    .bind(payload.userId)
     .first();
 
   if (!user || user.status !== "active") return null;
@@ -66,20 +75,9 @@ export async function handleLogin(request, env) {
     .bind(user.id)
     .run();
 
-  const sessionManager = createSessionManager(env);
-  const setCookieHeader = await sessionManager.setSession({
-    userId: user.id,
-    email: user.email
-  });
+  const token = await createToken(env, { userId: user.id, email: user.email });
 
-  return new Response(JSON.stringify({ ok: true, email: user.email }), {
-    status: 200,
-    headers: {
-      "content-type": "application/json",
-      "set-cookie": setCookieHeader,
-      ...corsHeaders
-    }
-  });
+  return json({ ok: true, email: user.email, token });
 }
 
 export async function handleMe(request, env) {
@@ -89,15 +87,6 @@ export async function handleMe(request, env) {
 }
 
 export async function handleLogout(request, env) {
-  const sessionManager = createSessionManager(env);
-  const clearCookie = sessionManager.clearSession();
-
-  return new Response(JSON.stringify({ ok: true }), {
-    status: 200,
-    headers: {
-      "content-type": "application/json",
-      "set-cookie": clearCookie,
-      ...corsHeaders
-    }
-  });
+  // Токен stateless, отзывать нечего. Фронтенд просто удаляет его из localStorage.
+  return json({ ok: true });
 }

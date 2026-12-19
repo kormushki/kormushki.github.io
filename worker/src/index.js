@@ -2,7 +2,12 @@ import { encryptSecret, decryptSecret } from "./crypto.js";
 import { generateBase32Secret, buildOtpauthUrl, verifyTotpCode } from "./totp.js";
 import { createSessionManager } from "./session.js";
 import { handleLogin, handleMe } from "./auth.js";
-import { handleCreateFeeder, handleListFeeders } from "./feeders.js";
+import {
+  handleCreateFeeder,
+  handleListFeeders,
+  handleGetFeeder,
+  handleFeedFeeder
+} from "./feeders.js";
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -139,6 +144,22 @@ export default {
     // Список кормушек в bbox
     if (request.method === "GET" && url.pathname === "/api/feeders") {
       return handleListFeeders(request, env);
+    }
+
+    // /api/feeders/:id и /api/feeders/:id/feed
+    const feederMatch = url.pathname.match(/^\/api\/feeders\/(\d+)(\/feed)?$/);
+    if (feederMatch) {
+      const feederId = Number(feederMatch[1]);
+      const isFeed = Boolean(feederMatch[2]);
+
+      if (isFeed && request.method === "POST") {
+        return handleFeedFeeder(request, env, feederId);
+      }
+      if (!isFeed && request.method === "GET") {
+        return handleGetFeeder(request, env, feederId);
+      }
+
+      return json({ error: "method_not_allowed" }, 405);
     }
 
     return json({ error: "not_found" }, 404);

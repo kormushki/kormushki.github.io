@@ -89,3 +89,106 @@ export async function handleListFeeders(request, env) {
 
   return json({ feeders: rows.results });
 }
+
+// ---------- GET /api/feeders/:id — карточка кормушки ----------
+export async function handleGetFeeder(request, env, feederId) {
+  const feeder = await env.DB
+    .prepare(
+      `SELECT id, created_by, lat, lng, description, photo_url, status,
+              created_at, last_fed_at, closed_at
+       FROM feeders WHERE id = ?`
+    )
+    .bind(feederId)
+    .first();
+
+  if (!feeder) return json({ error: "not_found" }, 404);
+
+  // Агрегаты по заправкам
+  const stats = await env.DB
+    .prepare(
+      `SELECT
+         COUNT(*) AS total_feedings,
+         COUNT(DISTINCT user_id) AS unique_feeders
+       FROM feedings WHERE feeder_id = ?`
+    )
+    .bind(feederId)
+    .first();
+
+  // Последние комментарии
+  const comments = await env.DB
+    .prepare(
+      `SELECT c.id, c.user_id, c.text, c.created_at, u.email
+       FROM comments c
+       JOIN users u ON u.id = c.user_id
+       WHERE c.feeder_id = ?
+       ORDER BY c.created_at DESC
+       LIMIT 20`
+    )
+    .bind(feederId)
+    .all();
+
+  return json({
+    ...feeder,
+    total_feedings: stats.total_feedings,
+    unique_feeders: stats.unique_feeders,
+    comments: comments.results
+  });
+}
+
+// ---------- POST /api/feeders/:id/feed — заправка ----------
+export async function handleFeedFeeder(request, env, feederId) {
+  const user = await requireAuth(request, env);
+  if (!user) return json({ error: "unauthorized" }, 401);
+
+  const feeder = await env.DB
+    .prepare("SELECT id, status FROM feeders WHERE id = ?")
+    .bind(feederId)
+    .first();
+
+  if (!feeder) return json({ error: "not_found" }, 404);
+  if (feeder.status !== "active") {
+    return json({ error: "feeder_closed" }, 409);
+  }
+
+  // Проверка 6-часового кулдауна
+  const last = await env.DB
+    .prepare(
+      `SELECT created_at FROM feedings
+       WHERE feeder_id = ? AND user_id = ?
+       ORDER BY created_at DESC LIMIT 1`
+    )
+    .bind(feederId, user.id)
+    .first();
+
+  if (last) {
+    const lastTime = new Date(last.created_at + "Z").getTime();
+    const sixHours = 6 * 60 * 60 * 1000;
+    const elapsed = Date.now() - lastTime;
+    if (elapsed < sixHours) {
+      const retryAfter = Math.ceil((sixHours - elapsed) / 1000);
+      return new Response(
+        JSON.stringify({ error: "cooldown", retry_after_seconds: retryAfter }),
+        {
+          status: 429,
+          headers: {
+            "content-type": "application/json",
+            "retry-after": String(retryAfter)
+          }
+        }
+      );
+    }
+  }
+
+  // Вставляем заправку и обновляем last_fed_at
+  await env.DB
+    .prepare("INSERT INTO feedings (feeder_id, user_id) VALUES (?, ?)")
+    .bind(feederId, user.id)
+    .run();
+
+  await env.DB
+    .prepare("UPDATE feeders SET last_fed_at = datetime('now') WHERE id = ?")
+    .bind(feederId)
+    .run();
+
+  return json({ ok: true }, 201);
+}

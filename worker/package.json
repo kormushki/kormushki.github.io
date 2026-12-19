@@ -11,6 +11,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "@otp-lib/core": "^0.2.0"
+    "@otp-lib/core": "^0.2.0",
+    "edge-session-crypto": "^1.0.0"
   }
 }

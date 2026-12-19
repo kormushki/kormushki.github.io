@@ -1,5 +1,6 @@
-import { encryptSecret } from "./crypto.js";
-import { generateBase32Secret, buildOtpauthUrl } from "./totp.js";
+import { encryptSecret, decryptSecret } from "./crypto.js";
+import { generateBase32Secret, buildOtpauthUrl, verifyTotpCode } from "./totp.js";
+import { createSessionManager } from "./session.js";
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -56,6 +57,66 @@ export default {
         },
         201
       );
+    }
+
+    // Подтверждение регистрации: проверка кода, активация, сессия
+    if (request.method === "POST" && url.pathname === "/api/auth/confirm") {
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return json({ error: "invalid_json" }, 400);
+      }
+
+      const email = (body.email || "").trim().toLowerCase();
+      const code = (body.code || "").trim();
+
+      if (!email || !/^\d{6}$/.test(code)) {
+        return json({ error: "invalid_input" }, 400);
+      }
+
+      const user = await env.DB
+        .prepare("SELECT id, email, totp_secret_encrypted, status FROM users WHERE email = ?")
+        .bind(email)
+        .first();
+
+      if (!user) {
+        return json({ error: "user_not_found" }, 404);
+      }
+      if (user.status !== "pending") {
+        return json({ error: "already_confirmed" }, 409);
+      }
+
+      const secret = await decryptSecret(
+        user.totp_secret_encrypted,
+        env.TOTP_ENCRYPTION_KEY
+      );
+
+      const valid = await verifyTotpCode(secret, code);
+      if (!valid) {
+        return json({ error: "invalid_code" }, 401);
+      }
+
+      await env.DB
+        .prepare(
+          "UPDATE users SET status = 'active', totp_confirmed_at = datetime('now') WHERE id = ?"
+        )
+        .bind(user.id)
+        .run();
+
+      const sessionManager = createSessionManager(env);
+      const setCookieHeader = await sessionManager.setSession({
+        userId: user.id,
+        email: user.email
+      });
+
+      return new Response(JSON.stringify({ ok: true, email: user.email }), {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          "set-cookie": setCookieHeader
+        }
+      });
     }
 
     return json({ error: "not_found" }, 404);

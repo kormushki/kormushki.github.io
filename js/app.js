@@ -337,6 +337,19 @@ function renderComments(comments) {
   `).join("");
 }
 
+function showFeederMsg(msg) {
+  feederFeedMsg.textContent = msg;
+  feederFeedMsg.classList.remove("hidden");
+}
+
+// Единая обработка 401: понятное сообщение + предложение войти
+function handleUnauthorized(actionText) {
+  showFeederMsg(`Войдите, чтобы ${actionText}.`);
+  // По желанию можно сразу открыть окно входа:
+  closeFeederModal();
+  openAuthModal("login");
+}
+
 feederFeedBtn.addEventListener("click", async () => {
   if (!currentFeederId) return;
   feederFeedMsg.classList.add("hidden");
@@ -349,7 +362,7 @@ feederFeedBtn.addEventListener("click", async () => {
     const data = await res.json().catch(() => ({}));
 
     if (res.status === 401) {
-      showFeederMsg("Войдите, чтобы покормить.");
+      handleUnauthorized("покормить");
       return;
     }
     if (res.status === 429) {
@@ -368,11 +381,6 @@ feederFeedBtn.addEventListener("click", async () => {
   }
 });
 
-function showFeederMsg(msg) {
-  feederFeedMsg.textContent = msg;
-  feederFeedMsg.classList.remove("hidden");
-}
-
 feederCommentBtn.addEventListener("click", async () => {
   if (!currentFeederId) return;
   const text = feederCommentInput.value.trim();
@@ -385,6 +393,11 @@ feederCommentBtn.addEventListener("click", async () => {
       body: JSON.stringify({ text })
     });
     const data = await res.json().catch(() => ({}));
+
+    if (res.status === 401) {
+      handleUnauthorized("оставить комментарий");
+      return;
+    }
     if (!res.ok) {
       showFeederMsg(data.error || "Ошибка отправки комментария");
       return;

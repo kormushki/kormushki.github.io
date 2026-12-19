@@ -57,6 +57,44 @@
     </div>
   </div>
 
+  <!-- Модальное окно карточки кормушки -->
+  <div id="feeder-modal" class="modal hidden">
+    <div class="modal-content feeder-modal-content">
+      <button class="modal-close" id="feeder-close">×</button>
+      <h2 id="feeder-title">Кормушка</h2>
+
+      <div id="feeder-photo" class="feeder-photo hidden"></div>
+
+      <p id="feeder-description" class="feeder-description"></p>
+
+      <div class="feeder-stats">
+        <div class="stat">
+          <span class="stat-value" id="feeder-total-feedings">0</span>
+          <span class="stat-label">заправок</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value" id="feeder-unique-feeders">0</span>
+          <span class="stat-label">заправляли</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value" id="feeder-last-fed">—</span>
+          <span class="stat-label">последняя заправка</span>
+        </div>
+      </div>
+
+      <button id="feeder-feed-btn" class="btn-primary feeder-feed-btn">Я покормил</button>
+      <p id="feeder-feed-msg" class="feeder-feed-msg hidden"></p>
+
+      <h3 class="comments-title">Комментарии</h3>
+      <div id="feeder-comments" class="comments-list"></div>
+
+      <div class="comment-form">
+        <textarea id="feeder-comment-input" rows="2" placeholder="Написать комментарий..."></textarea>
+        <button id="feeder-comment-btn" class="btn-primary">Отправить</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Экран кабинета -->
   <div id="profile-screen" class="screen hidden">
     <div class="screen-content">

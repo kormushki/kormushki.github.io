@@ -12,9 +12,7 @@ function setToken(token) {
 
 function authHeaders(extra = {}) {
   const token = getToken();
-  return token
-    ? { ...extra, Authorization: `Bearer ${token}` }
-    : extra;
+  return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
 }
 
 // ---------- Карта ----------
@@ -62,7 +60,7 @@ function renderFeeders(feeders) {
       <strong>${escapeHtml(f.description || "Без описания")}</strong><br>
       <small>ID: ${f.id}</small>
     `);
-    marker.on("click", () => console.log("feeder clicked:", f.id));
+    marker.on("click", () => openFeederModal(f.id));
     clusterGroup.addLayer(marker);
   }
 }
@@ -244,6 +242,152 @@ async function refreshProfile() {
     profileContent.innerHTML = "<p>Ошибка сети</p>";
   }
 }
+
+// ---------- Карточка кормушки ----------
+const feederModal = document.getElementById("feeder-modal");
+const feederTitle = document.getElementById("feeder-title");
+const feederPhoto = document.getElementById("feeder-photo");
+const feederDescription = document.getElementById("feeder-description");
+const feederTotalFeedings = document.getElementById("feeder-total-feedings");
+const feederUniqueFeeders = document.getElementById("feeder-unique-feeders");
+const feederLastFed = document.getElementById("feeder-last-fed");
+const feederFeedBtn = document.getElementById("feeder-feed-btn");
+const feederFeedMsg = document.getElementById("feeder-feed-msg");
+const feederComments = document.getElementById("feeder-comments");
+const feederCommentInput = document.getElementById("feeder-comment-input");
+const feederCommentBtn = document.getElementById("feeder-comment-btn");
+
+let currentFeederId = null;
+
+function openFeederModal(feederId) {
+  currentFeederId = feederId;
+  feederModal.classList.remove("hidden");
+  feederFeedMsg.classList.add("hidden");
+  loadFeeder(feederId);
+}
+
+function closeFeederModal() {
+  feederModal.classList.add("hidden");
+  currentFeederId = null;
+}
+
+document.getElementById("feeder-close").addEventListener("click", closeFeederModal);
+
+async function loadFeeder(feederId) {
+  try {
+    const res = await fetch(`${API_BASE}/api/feeders/${feederId}`);
+    if (!res.ok) {
+      feederTitle.textContent = "Ошибка загрузки";
+      return;
+    }
+    const f = await res.json();
+
+    feederTitle.textContent = f.description || `Кормушка #${f.id}`;
+    feederDescription.textContent = f.description || "";
+
+    if (f.photo_url) {
+      feederPhoto.innerHTML = `<img src="${escapeHtml(f.photo_url)}" alt="Фото кормушки">`;
+      feederPhoto.classList.remove("hidden");
+    } else {
+      feederPhoto.innerHTML = "";
+      feederPhoto.classList.add("hidden");
+    }
+
+    feederTotalFeedings.textContent = f.total_feedings ?? 0;
+    feederUniqueFeeders.textContent = f.unique_feeders ?? 0;
+    feederLastFed.textContent = f.last_fed_at ? formatDateTime(f.last_fed_at) : "—";
+
+    renderComments(f.comments || []);
+  } catch {
+    feederTitle.textContent = "Ошибка сети";
+  }
+}
+
+function formatDateTime(str) {
+  if (!str) return "—";
+  const d = new Date(str.endsWith("Z") ? str : str + "Z");
+  if (isNaN(d)) return str;
+  return d.toLocaleString("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+function renderComments(comments) {
+  if (!comments.length) {
+    feederComments.innerHTML = "<p style='font-size:13px;color:#888;'>Комментариев пока нет.</p>";
+    return;
+  }
+  feederComments.innerHTML = comments.map(c => `
+    <div class="comment-item">
+      <span class="comment-author">${escapeHtml(c.email)}</span>
+      <span class="comment-date">${formatDateTime(c.created_at)}</span>
+      <div class="comment-text">${escapeHtml(c.text)}</div>
+    </div>
+  `).join("");
+}
+
+feederFeedBtn.addEventListener("click", async () => {
+  if (!currentFeederId) return;
+  feederFeedMsg.classList.add("hidden");
+
+  try {
+    const res = await fetch(`${API_BASE}/api/feeders/${currentFeederId}/feed`, {
+      method: "POST",
+      headers: authHeaders()
+    });
+    const data = await res.json().catch(() => ({}));
+
+    if (res.status === 401) {
+      showFeederMsg("Войдите, чтобы покормить.");
+      return;
+    }
+    if (res.status === 429) {
+      const minutes = Math.ceil((data.retry_after_seconds || 0) / 60);
+      showFeederMsg(`Слишком часто. Повторите через ${minutes} мин.`);
+      return;
+    }
+    if (!res.ok) {
+      showFeederMsg(data.error || "Ошибка");
+      return;
+    }
+
+    await loadFeeder(currentFeederId);
+  } catch {
+    showFeederMsg("Ошибка сети");
+  }
+});
+
+function showFeederMsg(msg) {
+  feederFeedMsg.textContent = msg;
+  feederFeedMsg.classList.remove("hidden");
+}
+
+feederCommentBtn.addEventListener("click", async () => {
+  if (!currentFeederId) return;
+  const text = feederCommentInput.value.trim();
+  if (!text) return;
+
+  try {
+    const res = await fetch(`${API_BASE}/api/feeders/${currentFeederId}/comments`, {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ text })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showFeederMsg(data.error || "Ошибка отправки комментария");
+      return;
+    }
+    feederCommentInput.value = "";
+    await loadFeeder(currentFeederId);
+  } catch {
+    showFeederMsg("Ошибка сети");
+  }
+});
 
 // ---------- Нижние вкладки ----------
 document.querySelectorAll(".nav-btn").forEach(btn => {

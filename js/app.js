@@ -1,4 +1,21 @@
 const API_BASE = "https://kormushki-worker.kormushki.workers.dev";
+const TOKEN_KEY = "kormushki_token";
+
+function getToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+function setToken(token) {
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
+
+function authHeaders(extra = {}) {
+  const token = getToken();
+  return token
+    ? { ...extra, Authorization: `Bearer ${token}` }
+    : extra;
+}
 
 // ---------- Карта ----------
 const map = L.map("map").setView([55.7558, 37.6173], 12);
@@ -16,7 +33,6 @@ const clusterGroup = L.markerClusterGroup({
 });
 map.addLayer(clusterGroup);
 
-// ---------- Загрузка кормушек ----------
 let debounceTimer = null;
 
 async function loadFeeders() {
@@ -180,7 +196,6 @@ document.getElementById("auth-confirm-btn").addEventListener("click", async () =
     const res = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      credentials: "include",
       body: JSON.stringify({ email, code })
     });
     const data = await res.json();
@@ -188,6 +203,7 @@ document.getElementById("auth-confirm-btn").addEventListener("click", async () =
       showAuthError(data.error || "Ошибка");
       return;
     }
+    if (data.token) setToken(data.token);
     closeAuthModal();
     authCodeInput.value = "";
     await refreshProfile();
@@ -203,7 +219,7 @@ const profileContent = document.getElementById("profile-content");
 async function refreshProfile() {
   try {
     const res = await fetch(`${API_BASE}/api/auth/me`, {
-      credentials: "include"
+      headers: authHeaders()
     });
     if (!res.ok) {
       profileContent.innerHTML = `
@@ -221,8 +237,9 @@ async function refreshProfile() {
     document.getElementById("profile-logout-btn").addEventListener("click", async () => {
       await fetch(`${API_BASE}/api/auth/logout`, {
         method: "POST",
-        credentials: "include"
+        headers: authHeaders()
       });
+      setToken(null);
       await refreshProfile();
     });
   } catch {

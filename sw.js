@@ -6,7 +6,7 @@ const SHELL_ASSETS = [
   "/manifest.webmanifest",
   "/css/style.css",
   "/js/app.js",
-  "https://unpkg.com/qrcode@1.5.3/build/qrcode.min.js"
+  "/js/vendor/qrcode.min.js"
 ];
 
 self.addEventListener("install", event => {

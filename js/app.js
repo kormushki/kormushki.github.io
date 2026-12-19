@@ -211,6 +211,11 @@ document.getElementById("auth-confirm-btn").addEventListener("click", async () =
 // ---------- Профиль ----------
 const profileModal = document.getElementById("profile-modal");
 const profileContent = document.getElementById("profile-content");
+const profileStats = document.getElementById("profile-stats");
+const profileFeeders = document.getElementById("profile-feeders");
+const profileAchievements = document.getElementById("profile-achievements");
+const profileFeedersList = document.getElementById("profile-feeders-list");
+const profileAchievementsList = document.getElementById("profile-achievements-list");
 
 document.getElementById("profile-close").addEventListener("click", () => {
   profileModal.classList.add("hidden");
@@ -226,12 +231,16 @@ async function refreshProfile() {
         <p>Вы не вошли.</p>
         <button id="profile-login-btn" class="btn-primary">Войти</button>
       `;
+      profileStats.classList.add("hidden");
+      profileFeeders.classList.add("hidden");
+      profileAchievements.classList.add("hidden");
       document.getElementById("profile-login-btn").addEventListener("click", () => {
         profileModal.classList.add("hidden");
         openAuthModal("login");
       });
       return;
     }
+
     const user = await res.json();
     profileContent.innerHTML = `
       <p>Вы вошли как <strong>${escapeHtml(user.email)}</strong></p>
@@ -245,9 +254,92 @@ async function refreshProfile() {
       setToken(null);
       await refreshProfile();
     });
+
+    profileStats.classList.remove("hidden");
+    profileFeeders.classList.remove("hidden");
+    profileAchievements.classList.remove("hidden");
+
+    await Promise.all([
+      loadMeStats(),
+      loadMeFeeders(),
+      loadMeAchievements()
+    ]);
   } catch {
     profileContent.innerHTML = "<p>Ошибка сети</p>";
   }
+}
+
+async function loadMeStats() {
+  try {
+    const res = await fetch(`${API_BASE}/api/me/stats`, {
+      headers: authHeaders()
+    });
+    if (!res.ok) return;
+    const s = await res.json();
+    document.getElementById("stat-total-feedings").textContent = s.total_feedings ?? 0;
+    document.getElementById("stat-unique-feeders").textContent = s.unique_feeders ?? 0;
+    document.getElementById("stat-created-feeders").textContent = s.created_feeders ?? 0;
+    document.getElementById("stat-comments").textContent = s.comments_count ?? 0;
+  } catch { /* ignore */ }
+}
+
+async function loadMeFeeders() {
+  try {
+    const res = await fetch(`${API_BASE}/api/me/feeders`, {
+      headers: authHeaders()
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = data.feeders || [];
+    if (!list.length) {
+      profileFeedersList.innerHTML = "<p style='font-size:13px;color:#888;'>Пока нет кормушек.</p>";
+      return;
+    }
+    profileFeedersList.innerHTML = list.map(f => `
+      <div class="profile-list-item" data-feeder-id="${f.id}">
+        <div class="profile-list-item-title">${escapeHtml(f.description || "Без описания")}</div>
+        <div class="profile-list-item-meta">
+          ${roleLabel(f.role)} · ${f.last_fed_at ? "заправлена " + formatDateTime(f.last_fed_at) : "нет заправок"}
+        </div>
+      </div>
+    `).join("");
+
+    profileFeedersList.querySelectorAll(".profile-list-item").forEach(el => {
+      el.addEventListener("click", () => {
+        const id = Number(el.dataset.feederId);
+        profileModal.classList.add("hidden");
+        openFeederModal(id);
+      });
+    });
+  } catch { /* ignore */ }
+}
+
+function roleLabel(role) {
+  if (role === "creator") return "создана вами";
+  if (role === "feeder") return "вы заправляли";
+  if (role === "commenter") return "вы комментировали";
+  return "";
+}
+
+async function loadMeAchievements() {
+  try {
+    const res = await fetch(`${API_BASE}/api/me/achievements`, {
+      headers: authHeaders()
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = data.achievements || [];
+    if (!list.length) {
+      profileAchievementsList.innerHTML = "<p style='font-size:13px;color:#888;'>Пока нет достижений.</p>";
+      return;
+    }
+    profileAchievementsList.innerHTML = list.map(a => `
+      <div class="profile-list-item">
+        <div class="profile-list-item-title">${escapeHtml(a.type)}</div>
+        <div class="profile-list-item-meta">${formatDateTime(a.created_at)}</div>
+      </div>
+    `).join("");
+  } catch { /* ignore */ }
 }
 
 // ---------- Карточка кормушки ----------

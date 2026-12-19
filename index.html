@@ -105,6 +105,38 @@
         <p>Вы не вошли.</p>
         <button id="profile-login-btn" class="btn-primary">Войти</button>
       </div>
+
+      <div id="profile-stats" class="profile-section hidden">
+        <h3>Статистика</h3>
+        <div class="profile-stats-grid">
+          <div class="stat">
+            <span class="stat-value" id="stat-total-feedings">0</span>
+            <span class="stat-label">заправок</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value" id="stat-unique-feeders">0</span>
+            <span class="stat-label">кормушек</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value" id="stat-created-feeders">0</span>
+            <span class="stat-label">создано</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value" id="stat-comments">0</span>
+            <span class="stat-label">комментариев</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="profile-feeders" class="profile-section hidden">
+        <h3>Мои кормушки</h3>
+        <div id="profile-feeders-list" class="profile-list"></div>
+      </div>
+
+      <div id="profile-achievements" class="profile-section hidden">
+        <h3>Достижения</h3>
+        <div id="profile-achievements-list" class="profile-list"></div>
+      </div>
     </div>
   </div>
 

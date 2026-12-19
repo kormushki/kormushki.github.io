@@ -117,7 +117,7 @@ body {
 }
 
 .profile-modal-content {
-  max-width: 360px;
+  max-width: 420px;
 }
 
 .modal-close {
@@ -308,4 +308,46 @@ body {
   font-size: 13px;
   color: #666;
   margin-bottom: 8px;
+}
+
+/* Секции профиля */
+.profile-section {
+  margin-top: 16px;
+}
+
+.profile-section h3 {
+  font-size: 15px;
+  margin-bottom: 8px;
+}
+
+.profile-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.profile-list {
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.profile-list-item {
+  border-bottom: 1px solid #eee;
+  padding: 8px 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.profile-list-item:last-child {
+  border-bottom: none;
+}
+
+.profile-list-item-title {
+  font-weight: 600;
+  color: #2e7d32;
+}
+
+.profile-list-item-meta {
+  font-size: 11px;
+  color: #888;
 }

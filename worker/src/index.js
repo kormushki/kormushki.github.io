@@ -9,6 +9,11 @@ import {
   handleFeedFeeder,
   handleAddComment
 } from "./feeders.js";
+import {
+  handleMeStats,
+  handleMeFeeders,
+  handleMeAchievements
+} from "./me.js";
 
 const ALLOWED_ORIGIN = "https://kormushki.github.io";
 const corsHeaders = {
@@ -128,6 +133,18 @@ export default {
 
     if (request.method === "GET" && url.pathname === "/api/auth/me") {
       return handleMe(request, env);
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/me/stats") {
+      return handleMeStats(request, env);
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/me/feeders") {
+      return handleMeFeeders(request, env);
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/me/achievements") {
+      return handleMeAchievements(request, env);
     }
 
     if (request.method === "POST" && url.pathname === "/api/feeders") {

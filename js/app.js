@@ -164,14 +164,12 @@ document.getElementById("auth-register-btn").addEventListener("click", () => {
 
 function renderQr(otpauthUrl) {
   authQr.innerHTML = "";
-  QRCode.toDataURL(otpauthUrl, { width: 220, margin: 1 })
-    .then(url => {
-      const img = document.createElement("img");
-      img.src = url;
-      img.alt = "QR-код для Google Authenticator";
-      authQr.appendChild(img);
-    })
-    .catch(() => showAuthError("Не удалось сгенерировать QR"));
+  new QRCode(authQr, {
+    text: otpauthUrl,
+    width: 220,
+    height: 220,
+    correctLevel: QRCode.CorrectLevel.M
+  });
 }
 
 document.getElementById("auth-back-btn").addEventListener("click", () => {

@@ -2,6 +2,7 @@ import { encryptSecret, decryptSecret } from "./crypto.js";
 import { generateBase32Secret, buildOtpauthUrl, verifyTotpCode } from "./totp.js";
 import { createSessionManager } from "./session.js";
 import { handleLogin, handleMe } from "./auth.js";
+import { handleCreateFeeder, handleListFeeders } from "./feeders.js";
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -128,6 +129,16 @@ export default {
     // Текущий пользователь (защищённый)
     if (request.method === "GET" && url.pathname === "/api/auth/me") {
       return handleMe(request, env);
+    }
+
+    // Создать кормушку
+    if (request.method === "POST" && url.pathname === "/api/feeders") {
+      return handleCreateFeeder(request, env);
+    }
+
+    // Список кормушек в bbox
+    if (request.method === "GET" && url.pathname === "/api/feeders") {
+      return handleListFeeders(request, env);
     }
 
     return json({ error: "not_found" }, 404);

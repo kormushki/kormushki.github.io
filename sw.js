@@ -1,4 +1,5 @@
 const CACHE_NAME = "kormushki-shell-v1";
+const TILE_CACHE = "kormushki-tiles-v1";
 const SHELL_ASSETS = [
   "/",
   "/index.html",
@@ -19,7 +20,8 @@ self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys().then(keys =>
       Promise.all(
-        keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
+        keys.filter(k => k !== CACHE_NAME && k !== TILE_CACHE)
+            .map(k => caches.delete(k))
       )
     ).then(() => self.clients.claim())
   );
@@ -31,11 +33,26 @@ self.addEventListener("fetch", event => {
 
   const url = new URL(request.url);
 
-  // API и тайлы карты не кэшируем на этом этапе
-  if (url.pathname.startsWith("/api/") || url.hostname.includes("tile.openstreetmap.org")) {
+  // API не кэшируем
+  if (url.pathname.startsWith("/api/")) return;
+
+  // Тайлы OSM: cache-first, кэшируем по факту просмотра
+  if (url.hostname.includes("tile.openstreetmap.org")) {
+    event.respondWith(
+      caches.open(TILE_CACHE).then(cache =>
+        cache.match(request).then(cached => {
+          if (cached) return cached;
+          return fetch(request).then(response => {
+            if (response.ok) cache.put(request, response.clone());
+            return response;
+          });
+        })
+      )
+    );
     return;
   }
 
+  // Статика: cache-first
   event.respondWith(
     caches.match(request).then(cached => {
       if (cached) return cached;

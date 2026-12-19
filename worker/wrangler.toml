@@ -1,0 +1,8 @@
+name = "kormushki-worker"
+main = "src/index.js"
+compatibility_date = "2026-12-19"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kormushki-db"
+database_id = "f7b851ef-57cf-43c8-9920-c4e67a2fcd4a"

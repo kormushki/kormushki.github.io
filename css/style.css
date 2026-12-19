@@ -90,6 +90,10 @@ body {
   max-width: 480px;
 }
 
+.profile-modal-content {
+  max-width: 360px;
+}
+
 .modal-close {
   position: absolute;
   top: 8px;
@@ -273,22 +277,4 @@ body {
 
 .comment-form textarea {
   resize: vertical;
-}
-
-/* Экран кабинета */
-.screen {
-  position: absolute;
-  inset: 0;
-  background: #f5f5f5;
-  z-index: 1500;
-  overflow-y: auto;
-}
-
-.screen-content {
-  padding: 16px;
-}
-
-.screen-content h2 {
-  font-size: 18px;
-  margin-bottom: 16px;
 }

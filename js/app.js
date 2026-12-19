@@ -208,9 +208,13 @@ document.getElementById("auth-confirm-btn").addEventListener("click", async () =
   }
 });
 
-// ---------- Профиль ----------
-const profileScreen = document.getElementById("profile-screen");
+// ---------- Профиль (модальное окно) ----------
+const profileModal = document.getElementById("profile-modal");
 const profileContent = document.getElementById("profile-content");
+
+document.getElementById("profile-close").addEventListener("click", () => {
+  profileModal.classList.add("hidden");
+});
 
 async function refreshProfile() {
   try {
@@ -222,13 +226,16 @@ async function refreshProfile() {
         <p>Вы не вошли.</p>
         <button id="profile-login-btn" class="btn-primary">Войти</button>
       `;
-      document.getElementById("profile-login-btn").addEventListener("click", () => openAuthModal("login"));
+      document.getElementById("profile-login-btn").addEventListener("click", () => {
+        profileModal.classList.add("hidden");
+        openAuthModal("login");
+      });
       return;
     }
     const user = await res.json();
     profileContent.innerHTML = `
       <p>Вы вошли как <strong>${escapeHtml(user.email)}</strong></p>
-      <button id="profile-logout-btn" class="btn-secondary">Выйти</button>
+      <button id="profile-logout-btn" class="btn-secondary" style="margin-top:12px;">Выйти</button>
     `;
     document.getElementById("profile-logout-btn").addEventListener("click", async () => {
       await fetch(`${API_BASE}/api/auth/logout`, {
@@ -397,10 +404,10 @@ document.querySelectorAll(".nav-btn").forEach(btn => {
 
     const section = btn.dataset.section;
     if (section === "profile") {
-      profileScreen.classList.remove("hidden");
+      profileModal.classList.remove("hidden");
       refreshProfile();
     } else {
-      profileScreen.classList.add("hidden");
+      profileModal.classList.add("hidden");
     }
   });
 });
